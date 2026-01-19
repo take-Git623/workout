@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>筋トレ管理アプリ（モバイル対応版）</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    padding: 12px;
+    max-width: 600px;
+    margin: auto;
+  }
+
+  h1 { text-align: center; font-size: 22px; }
+  input, select, button {
+    width: 100%;
+    font-size: 18px;
+    padding: 10px;
+    margin-top: 6px;
+    box-sizing: border-box;
+  }
+
+  button {
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    margin-top: 10px;
+  }
+
+  button.delete {
+    width: auto;
+    background: transparent;
+    color: #f44336;
+    font-size: 22px;
+    padding: 0 6px;
+  }
+
+  .record {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .date-block {
+    background-color: #f0f0f0;
+    padding: 10px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+  }
+
+  /* モバイル向けレスポンシブ */
+  @media (max-width: 400px) {
+    input, select, button { font-size: 16px; padding: 8px; }
+    .date-block { padding: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>筋トレ管理アプリ（モバイル版）</h1>
+
+<!-- 種目追加 -->
+<div>
+  <input type="text" id="newExercise" placeholder="新しい種目">
+  <button onclick="addExercise()">追加</button>
+</div>
+
+<!-- 入力フォーム -->
+<div style="margin-top:10px;">
+  <input type="date" id="dateInput">
+  <select id="exerciseSelect">
+    <option value="">種目を選択</option>
+  </select>
+  <input type="number" id="weightInput" placeholder="重量(kg)">
+  <input type="number" id="repsInput" placeholder="回数">
+  <button onclick="addWorkout()">追加</button>
+</div>
+
+<hr>
+
+<h2>記録カレンダー</h2>
+<div id="calendar"></div>
+
+<script>
+const STORAGE_KEY_WORKOUTS = "workouts";
+const STORAGE_KEY_EXERCISES = "exercises";
+
+let workouts = [];
+const exerciseList = ["ベンチプレス", "スクワット", "デッドリフト"];
+
+const exerciseSelect = document.getElementById("exerciseSelect");
+const dateInput = document.getElementById("dateInput");
+
+// 今日の日付を初期値に設定（モバイルで日付選択できない場合も対応）
+const today = new Date().toISOString().split('T')[0];
+dateInput.value = today;
+
+function saveData() {
+  localStorage.setItem(STORAGE_KEY_WORKOUTS, JSON.stringify(workouts));
+  localStorage.setItem(STORAGE_KEY_EXERCISES, JSON.stringify(exerciseList));
+}
+
+function loadData() {
+  const savedWorkouts = localStorage.getItem(STORAGE_KEY_WORKOUTS);
+  const savedExercises = localStorage.getItem(STORAGE_KEY_EXERCISES);
+
+  if (savedWorkouts) workouts = JSON.parse(savedWorkouts);
+  if (savedExercises) {
+    exerciseList.length = 0;
+    JSON.parse(savedExercises).forEach(e => exerciseList.push(e));
+  }
+}
+
+function updateExerciseOptions() {
+  exerciseSelect.innerHTML = '<option value="">種目を選択</option>';
+  exerciseList.forEach(ex => {
+    const option = document.createElement("option");
+    option.value = ex;
+    option.textContent = ex;
+    exerciseSelect.appendChild(option);
+  });
+}
+
+function addExercise() {
+  const input = document.getElementById("newExercise");
+  const name = input.value.trim();
+  if (name && !exerciseList.includes(name)) {
+    exerciseList.push(name);
+    updateExerciseOptions();
+    input.value = "";
+    saveData();
+  }
+}
+
+function addWorkout() {
+  const date = dateInput.value;
+  const exercise = exerciseSelect.value;
+  const weight = document.getElementById("weightInput").value;
+  const reps = document.getElementById("repsInput").value;
+  if (!date || !exercise || !weight || !reps) return;
+
+  workouts.push({ date, exercise, weight, reps });
+  workouts.sort((a,b) => new Date(a.date) - new Date(b.date));
+
+  dateInput.value = today;  // 入力後は今日に戻す
+  exerciseSelect.value = "";
+  document.getElementById("weightInput").value = "";
+  document.getElementById("repsInput").value = "";
+
+  renderCalendar();
+  saveData();
+}
+
+function deleteWorkout(index) {
+  workouts.splice(index, 1);
+  renderCalendar();
+  saveData();
+}
+
+function renderCalendar() {
+  const calendarDiv = document.getElementById("calendar");
+  calendarDiv.innerHTML = "";
+
+  const grouped = {};
+  workouts.forEach(w => {
+    if (!grouped[w.date]) grouped[w.date] = [];
+    grouped[w.date].push(w);
+  });
+
+  Object.keys(grouped).forEach(date => {
+    const dateBlock = document.createElement("div");
+    dateBlock.className = "date-block";
+
+    const h3 = document.createElement("h3");
+    h3.textContent = date;
+    dateBlock.appendChild(h3);
+
+    grouped[date].forEach(w => {
+      const div = document.createElement("div");
+      div.className = "record";
+      div.innerHTML = `<span>${w.exercise}：${w.weight}kg × ${w.reps}回</span>
+      <button class="delete" onclick="deleteWorkout(${workouts.indexOf(w)})">×</button>`;
+      dateBlock.appendChild(div);
+    });
+
+    calendarDiv.appendChild(dateBlock);
+  });
+
+  if (workouts.length === 0) calendarDiv.textContent = "記録はまだありません";
+}
+
+// 初期化
+loadData();
+updateExerciseOptions();
+renderCalendar();
+</script>
+
+</body>
+</html>
